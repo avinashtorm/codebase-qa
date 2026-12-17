@@ -3,7 +3,6 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel
 
-from codebase_qa.generation.llm import LLMResponse
 from codebase_qa.models import Chunk, GeneratedAnswer, RetrievedChunk, SourceFile
 
 
@@ -20,14 +19,7 @@ class Embedder(Protocol):
 
 
 class Retriever(Protocol):
-    name: str
-    timings: dict[str, float]
-
     def retrieve(self, query: str, k: int) -> list[RetrievedChunk]: ...
-
-
-class Reranker(Protocol):
-    def score(self, query: str, candidates: list[RetrievedChunk]) -> list[float]: ...
 
 
 class Generator(Protocol):
@@ -44,6 +36,6 @@ class StreamingGenerator(Generator, Protocol):
 class LLM(Protocol):
     model: str
 
-    def complete(self, system: str, prompt: str, schema: type[BaseModel] | None = None) -> LLMResponse: ...
+    def complete(self, system: str, prompt: str, schema: type[BaseModel] | None = None) -> str: ...
 
     def stream(self, system: str, prompt: str, schema: type[BaseModel] | None = None) -> Iterator[str]: ...
