@@ -16,7 +16,6 @@ dependencies = [
     "sentence-transformers>=3.0",
     "tree-sitter==0.25.2",
     "tree-sitter-language-pack==0.13.0",
-    "bm25s>=0.2",
     "google-genai>=1.0",
     "httpx>=0.27",
 ]
@@ -28,18 +27,12 @@ frontend = [
     "httpx>=0.27",
 ]
 dev = [
-    "pytest>=8.2",
     "ruff>=0.6",
     "locust>=2.29",
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["backend/src/codebase_qa"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["backend/src", ".", "frontend"]
-addopts = "-q"
+packages = ["codebase_qa"]
 
 [tool.ruff]
 line-length = 120
