@@ -36,12 +36,6 @@ class RewriteSchema(BaseModel):
     question: str = Field(description="the standalone question")
 
 
-@dataclass(frozen=True)
-class Rewrite:
-    question: str
-    method: str
-
-
 def needs_rewrite(question: str, history: list[Turn]) -> bool:
     if not history:
         return False
@@ -58,19 +52,17 @@ def format_history(history: list[Turn]) -> str:
 
 
 class FollowUpRewriter:
-    def __init__(self, llm: LLM | None) -> None:
+    def __init__(self, llm: LLM) -> None:
         self.llm = llm
 
-    def rewrite(self, question: str, history: list[Turn]) -> Rewrite:
+    def rewrite(self, question: str, history: list[Turn]) -> str:
         if not needs_rewrite(question, history):
-            return Rewrite(question, "unchanged")
-        if self.llm is None:
-            return Rewrite(question, "unchanged")
+            return question
         prompt = f"Conversation:\n{format_history(history)}\n\nFollow-up question: {question}"
         try:
             response = self.llm.complete(REWRITE_SYSTEM, prompt, RewriteSchema)
-            rewritten = RewriteSchema.model_validate(json.loads(response.text)).question.strip()
+            rewritten = RewriteSchema.model_validate(json.loads(response)).question.strip()
         except (GenerationError, json.JSONDecodeError, ValidationError) as exc:
             logger.warning("follow-up rewrite fell back", extra={"error": str(exc)})
-            return Rewrite(question, "unchanged")
-        return Rewrite(rewritten or question, "llm")
+            return question
+        return rewritten or question
