@@ -22,8 +22,8 @@ def normalize_question(question: str) -> str:
     return re.sub(r"\s+", " ", question).strip().rstrip("?").strip().casefold()
 
 
-def answer_key(repo_id: str, commit_sha: str, question: str, scope: dict[str, Any], fingerprint: str) -> str:
-    parts = [repo_id, commit_sha, normalize_question(question), json.dumps(scope, sort_keys=True), fingerprint]
+def answer_key(repo_id: str, commit_sha: str, question: str, fingerprint: str) -> str:
+    parts = [repo_id, commit_sha, normalize_question(question), fingerprint]
     return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
 
