@@ -18,14 +18,11 @@ from codebase_qa.api.repos import index_action, resolve_repo, submit_index
 from codebase_qa.api.schemas import (
     AskRequest,
     AskResponse,
-    FeedbackIn,
     HealthOut,
     IndexRepoRequest,
     JobOut,
     ReindexOut,
     RepoOut,
-    ScopeOut,
-    StatsOut,
 )
 from codebase_qa.config import get_settings
 from codebase_qa.container import Container
@@ -35,7 +32,6 @@ from codebase_qa.indexing.jobs import JobManager, Progress
 from codebase_qa.indexing.registry import RepoRecord
 from codebase_qa.ingestion.github import InvalidRepoUrl, RepoTooLarge, not_found, parse_github_url
 from codebase_qa.logging_config import configure_logging
-from codebase_qa.retrieval.filters import folder_counts, language_counts
 
 logger = logging.getLogger("codebase_qa.api")
 CLEANUP_INTERVAL_SECONDS = 600
@@ -84,17 +80,6 @@ def limit_ask(request: Request) -> None:
     enforce_daily(request.app.state.ask_site_wide, "all", "The demo has reached its daily question limit.")
 
 
-def insights_action(services: Container, repo_id: str) -> Callable[[Progress], dict[str, Any]]:
-    def action(progress: Progress) -> dict[str, Any]:
-        record = services.repo_record(repo_id)
-        if record is None:
-            raise ValueError(f"repo {repo_id} is not indexed")
-        updated = services.indexer.backfill_insights(record, progress)
-        return RepoOut.from_record(updated).model_dump()
-
-    return action
-
-
 def reindex_action(services: Container, repo_id: str) -> Callable[[Progress], dict[str, Any]]:
     def action(progress: Progress) -> dict[str, Any]:
         record = services.repo_record(repo_id)
@@ -125,8 +110,6 @@ def auto_index_demo(services: Container, jobs: JobManager) -> None:
     if record is None:
         logger.info("auto-indexing demo repo", extra={"repo_id": target.repo_id})
         jobs.submit("index", target.repo_id, index_action(services, target, None))
-    elif services.indexer.needs_insights(record):
-        jobs.submit("insights", target.repo_id, insights_action(services, target.repo_id))
 
 
 def cleanup_loop(services: Container, jobs: JobManager, stop: threading.Event) -> None:
@@ -160,7 +143,6 @@ def create_app(container: Container | None = None) -> FastAPI:
     app.state.ask_per_visitor = DailyLimiter(settings.ask_per_visitor_per_day)
     app.state.ask_site_wide = DailyLimiter(settings.ask_daily_limit)
     app.state.index_per_visitor = DailyLimiter(settings.index_per_visitor_per_day)
-    app.state.feedback_limiter = SlidingWindowLimiter(30, 60)
     owner_only = [Depends(require_owner_password)]
 
     @app.middleware("http")
@@ -205,7 +187,7 @@ def create_app(container: Container | None = None) -> FastAPI:
             raise HTTPException(status_code=400, detail="missing or invalid X-Visitor-Id header")
         token = body.token()
         try:
-            target = resolve_repo(services, body.url, body.branch, token)
+            target = resolve_repo(services, body.url, token)
         except InvalidRepoUrl as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except RepoTooLarge as exc:
@@ -230,26 +212,6 @@ def create_app(container: Container | None = None) -> FastAPI:
     @app.get("/repos", response_model=list[RepoOut])
     def list_repos(services: Services, visitor: Visitor) -> list[RepoOut]:
         return [RepoOut.from_record(record) for record in services.visible_records(visitor)]
-
-    @app.post("/feedback", status_code=201)
-    def feedback(body: FeedbackIn, request: Request, services: Services) -> dict[str, str]:
-        enforce(request.app.state.feedback_limiter, request, services.settings.trust_proxy)
-        record = services.recent_answers.get(body.answer_id)
-        if record is None:
-            raise HTTPException(status_code=404, detail="this answer is too old to rate; ask again to rate it")
-        services.feedback.add(record, body.rating, body.comment.strip())
-        return {"status": "recorded"}
-
-    @app.get("/stats", response_model=StatsOut)
-    def stats(services: Services) -> StatsOut:
-        return StatsOut.from_stats(services.stats.stats(), services.settings.gemini_model)
-
-    @app.get("/repos/{repo_id}/scope", response_model=ScopeOut)
-    def repo_scope(repo_id: str, services: Services, visitor: Visitor) -> ScopeOut:
-        record = services.repo_record(repo_id)
-        if record is None or not services.access.can_see(repo_id, visitor):
-            raise HTTPException(status_code=404, detail=f"repo {repo_id} is not indexed")
-        return ScopeOut(folders=folder_counts(record.files), languages=language_counts(record.files))
 
     @app.post("/repos/{repo_id}/reindex", response_model=JobOut, status_code=202, dependencies=owner_only)
     def reindex_repo(repo_id: str, services: Services, jobs: Jobs) -> JobOut:
