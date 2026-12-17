@@ -39,14 +39,10 @@ def parse_github_url(url: str) -> GitHubRepo:
     return GitHubRepo(owner=match["owner"], name=match["name"])
 
 
-BRANCH_NAME = re.compile(r"^(?!-)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]{1,200}(?<![/.])$")
-
-
 @dataclass(frozen=True)
 class RepoInfo:
     size_kb: int | None = None
     private: bool = False
-    default_branch: str = ""
     verified: bool = False
 
 
@@ -68,7 +64,6 @@ def fetch_repo_info(repo: GitHubRepo, client: httpx.Client) -> RepoInfo:
     return RepoInfo(
         size_kb=int(size) if isinstance(size, int) else None,
         private=bool(data.get("private", False)),
-        default_branch=str(data.get("default_branch") or ""),
         verified=True,
     )
 
@@ -86,21 +81,6 @@ def check_remote_size(repo: GitHubRepo, max_size_mb: int, client: httpx.Client) 
     info = fetch_repo_info(repo, client)
     check_size(info, max_size_mb)
     return info
-
-
-def validate_branch(branch: str) -> str:
-    branch = branch.strip()
-    if branch and not BRANCH_NAME.match(branch):
-        raise InvalidRepoUrl("branch names may contain letters, digits, '.', '_', '-' and '/'")
-    return branch
-
-
-def branch_exists(repo: GitHubRepo, branch: str, client: httpx.Client) -> bool:
-    try:
-        response = client.get(f"https://api.github.com/repos/{repo.owner}/{repo.name}/branches/{branch}", timeout=10.0)
-    except httpx.HTTPError:
-        return True
-    return response.status_code != 404
 
 
 def directory_size_bytes(root: Path) -> int:
