@@ -2,7 +2,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
-from codebase_qa.generation.prompt import OVERVIEW_SYSTEM_PROMPT, SYSTEM_PROMPT
+from codebase_qa.generation.prompt import SYSTEM_PROMPT
 from codebase_qa.models import GeneratedAnswer
 
 REDACTED = "[redacted]"
@@ -32,7 +32,7 @@ def prompt_windows(prompts: tuple[str, ...], size: int = PROMPT_WINDOW) -> set[s
 @dataclass
 class OutputGuard:
     secrets: list[str] = field(default_factory=list)
-    prompts: tuple[str, ...] = (SYSTEM_PROMPT, OVERVIEW_SYSTEM_PROMPT)
+    prompts: tuple[str, ...] = (SYSTEM_PROMPT,)
 
     def __post_init__(self) -> None:
         self.secrets = [secret for secret in self.secrets if len(secret) >= 6]
@@ -49,13 +49,10 @@ class OutputGuard:
         squashed = squash(text)
         return any(window in squashed for window in self.windows)
 
-    def check(self, answer: GeneratedAnswer) -> tuple[GeneratedAnswer, list[str]]:
+    def check(self, answer: GeneratedAnswer) -> GeneratedAnswer:
         if self.leaks_prompt(answer.answer):
-            return replace(answer, answer=PROMPT_LEAK_ANSWER, citations=[]), ["system prompt"]
-        redacted = self.redact(answer.answer)
-        if redacted != answer.answer:
-            return replace(answer, answer=redacted), ["secret"]
-        return answer, []
+            return replace(answer, answer=PROMPT_LEAK_ANSWER, citations=[])
+        return replace(answer, answer=self.redact(answer.answer))
 
 
 class GuardedDeltas:
