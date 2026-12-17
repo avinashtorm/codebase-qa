@@ -35,22 +35,6 @@ def refusal_metrics(answered: list[Row]) -> dict[str, float]:
     return metrics
 
 
-def judge_metrics(answered: list[Row]) -> dict[str, float]:
-    judged = [row for row in answered if row.get("judge")]
-    if not judged:
-        return {}
-    given = [row["judge"] for row in judged if not row.get("declined")]
-    answerable = [row["judge"] for row in judged if row["category"] != "unanswerable"]
-    metrics: dict[str, float] = {"judged": len(judged)}
-    if given:
-        metrics["faithfulness_mean"] = average([verdict["faithfulness"] for verdict in given])
-        metrics["faithful_rate"] = average([float(verdict["faithfulness"] >= 4) for verdict in given])
-    if answerable:
-        metrics["relevance_mean"] = average([verdict["relevance"] for verdict in answerable])
-        metrics["relevant_rate"] = average([float(verdict["relevance"] >= 4) for verdict in answerable])
-    return metrics
-
-
 def confidence_metrics(answered: list[Row]) -> dict[str, float]:
     metrics: dict[str, float] = {}
     for level in ("high", "medium", "low"):
@@ -60,19 +44,6 @@ def confidence_metrics(answered: list[Row]) -> dict[str, float]:
         if scored:
             metrics[f"confidence_{level}_correct"] = average(scored)
     return metrics
-
-
-def self_check_metrics(answered: list[Row]) -> dict[str, float]:
-    checked = [row["self_check"] for row in answered if row.get("self_check", {}).get("ran")]
-    if not checked:
-        return {}
-    claims = sum(check["supported"] + len(check["unsupported"]) for check in checked)
-    unsupported = sum(len(check["unsupported"]) for check in checked)
-    return {
-        "self_checked": len(checked),
-        "answers_with_unsupported": sum(bool(check["unsupported"]) for check in checked),
-        "unsupported_claim_rate": round(unsupported / max(claims, 1), 4),
-    }
 
 
 def latency_metrics(rows: list[Row]) -> dict[str, float]:
@@ -87,10 +58,8 @@ def aggregate(rows: list[Row]) -> dict[str, float]:
     metrics = retrieval_metrics(rows)
     answered = [row for row in rows if "answer" in row]
     if answered:
-        for part in (citation_metrics, refusal_metrics, judge_metrics, confidence_metrics, self_check_metrics):
+        for part in (citation_metrics, refusal_metrics, confidence_metrics):
             metrics |= part(answered)
-    for route in ("code", "overview", "tool"):
-        metrics[f"route_{route}"] = sum(row.get("route") == route for row in rows)
     return metrics | latency_metrics(rows)
 
 
