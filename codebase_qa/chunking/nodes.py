@@ -4,7 +4,7 @@ from typing import Literal
 
 from tree_sitter import Node
 
-from codebase_qa.chunking.treesitter.languages import LanguageSpec
+from codebase_qa.chunking.languages import LanguageSpec
 
 DefinitionKind = Literal["function", "class", "standalone"]
 MAX_SIGNATURE_CHARS = 200
