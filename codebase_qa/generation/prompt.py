@@ -1,6 +1,6 @@
 import re
 
-from codebase_qa.models import Chunk, RetrievedChunk, is_overview_path
+from codebase_qa.models import Chunk, RetrievedChunk
 
 BLOCK_TAG = "context_block"
 TAG_PATTERN = re.compile(r"context_block", re.IGNORECASE)
@@ -23,34 +23,13 @@ Rules:
 - If the context does not contain enough information, say "I don't know based on the indexed code",
   briefly say what is missing, and return an empty citations list. Do not guess."""
 
-OVERVIEW_SYSTEM_PROMPT = (
-    SYSTEM_PROMPT
-    + """
-- Some blocks have a source starting with "overview:". They are summaries written from the repository when it
-  was indexed. Use them for big-picture answers (purpose, architecture, structure, main parts), but never cite
-  them; cite code or README blocks when they support a statement."""
-)
-
-
-def context_label(chunk: Chunk) -> str:
-    if is_overview_path(chunk.path):
-        return f"overview: {chunk.header.removeprefix('# Overview: ')}"
-    return chunk.location
-
-
-def system_prompt_for(context: list[RetrievedChunk]) -> str:
-    if any(is_overview_path(item.chunk.path) for item in context):
-        return OVERVIEW_SYSTEM_PROMPT
-    return SYSTEM_PROMPT
-
-
 def neutralize(text: str) -> str:
     text = TAG_PATTERN.sub("context-block", text)
     return QUESTION_PATTERN.sub(lambda match: match.group(0).replace("<", "&lt;").replace(">", "&gt;"), text)
 
 
 def format_block(chunk: Chunk) -> str:
-    source = context_label(chunk).replace('"', "'")
+    source = chunk.location.replace('"', "'")
     return f'<{BLOCK_TAG} source="{source}" language="{chunk.language}">\n{neutralize(chunk.content)}\n</{BLOCK_TAG}>'
 
 
