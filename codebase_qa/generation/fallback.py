@@ -1,5 +1,5 @@
 from codebase_qa.generation.llm import GenerationError, LLMUnavailableError, QuotaExhaustedError, RateLimitedError
-from codebase_qa.models import Citation, GeneratedAnswer, RetrievedChunk, is_overview_path
+from codebase_qa.models import Citation, GeneratedAnswer, RetrievedChunk
 
 QUOTA_LEAD = "The AI model's free daily quota is used up, so I can't write an answer right now (it resets daily)."
 RATE_LIMIT_LEAD = "The AI model is busy right now (rate limit). Please try again in a minute."
@@ -17,7 +17,7 @@ def lead_for(error: GenerationError) -> str:
 
 
 def fallback_answer(error: GenerationError, context: list[RetrievedChunk], limit: int = 3) -> GeneratedAnswer:
-    code = [item.chunk for item in context if not is_overview_path(item.chunk.path)][:limit]
+    code = [item.chunk for item in context[:limit]]
     citations = [Citation(chunk.path, chunk.start_line, chunk.end_line) for chunk in code]
     lines = [lead_for(error)]
     if citations:
