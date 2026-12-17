@@ -15,7 +15,6 @@ services:
     environment:
       DATA_DIR: /app/data
       TRUST_PROXY: "true"
-      LLM_CACHE: "true"
     volumes:
       - app-data:/app/data
     expose:
@@ -66,7 +65,7 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?set DOMAIN in .env, e.g. my-codebase-qa.indiasouthcentral.cloudapp.azure.com}
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
