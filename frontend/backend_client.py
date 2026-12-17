@@ -18,15 +18,6 @@ def error_detail(response: httpx.Response) -> str:
         return response.text
 
 
-def ask_payload(
-    repo_id: str, question: str, history: list[dict[str, str]] | None, filters: dict[str, Any] | None
-) -> dict[str, Any]:
-    payload: dict[str, Any] = {"repo_id": repo_id, "question": question, "history": history or []}
-    if filters and (filters.get("folder") or filters.get("languages")):
-        payload["filters"] = filters
-    return payload
-
-
 class BackendClient:
     def __init__(
         self,
@@ -58,8 +49,8 @@ class BackendClient:
     def repos(self) -> list[dict[str, Any]]:
         return self.request("GET", "/repos")
 
-    def index(self, url: str, branch: str = "", token: str | None = None) -> dict[str, Any]:
-        payload: dict[str, Any] = {"url": url, "branch": branch}
+    def index(self, url: str, token: str | None = None) -> dict[str, Any]:
+        payload: dict[str, Any] = {"url": url}
         if token:
             payload["github_token"] = token
         return self.request("POST", "/repos", json=payload)
@@ -70,23 +61,14 @@ class BackendClient:
     def job(self, job_id: str) -> dict[str, Any]:
         return self.request("GET", f"/jobs/{job_id}")
 
-    def ask(
-        self,
-        repo_id: str,
-        question: str,
-        history: list[dict[str, str]] | None = None,
-        filters: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        return self.request("POST", "/ask", json=ask_payload(repo_id, question, history, filters))
+    def ask(self, repo_id: str, question: str, history: list[dict[str, str]] | None = None) -> dict[str, Any]:
+        payload = {"repo_id": repo_id, "question": question, "history": history or []}
+        return self.request("POST", "/ask", json=payload)
 
     def ask_stream(
-        self,
-        repo_id: str,
-        question: str,
-        history: list[dict[str, str]] | None = None,
-        filters: dict[str, Any] | None = None,
+        self, repo_id: str, question: str, history: list[dict[str, str]] | None = None
     ) -> Iterator[dict[str, Any]]:
-        payload = ask_payload(repo_id, question, history, filters)
+        payload = {"repo_id": repo_id, "question": question, "history": history or []}
         try:
             with self.http.stream("POST", "/ask/stream", json=payload) as response:
                 if response.status_code >= 400:
@@ -97,12 +79,3 @@ class BackendClient:
                         yield json.loads(line)
         except httpx.HTTPError as exc:
             raise BackendError(f"backend is not reachable ({type(exc).__name__})") from exc
-
-    def feedback(self, answer_id: str, rating: str, comment: str = "") -> dict[str, Any]:
-        return self.request("POST", "/feedback", json={"answer_id": answer_id, "rating": rating, "comment": comment})
-
-    def stats(self) -> dict[str, Any]:
-        return self.request("GET", "/stats")
-
-    def scope(self, repo_id: str) -> dict[str, Any]:
-        return self.request("GET", f"/repos/{repo_id}/scope")
