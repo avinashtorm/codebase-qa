@@ -18,10 +18,8 @@ class RepoJanitor:
         store: ChromaStore,
         access: AccessStore,
         repos_dir: Path,
-        bm25_dir: Path,
         ttl: timedelta,
         max_repos: int,
-        overview_dir: Path | None = None,
         on_delete: Callable[[str], object] | None = None,
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
@@ -29,11 +27,9 @@ class RepoJanitor:
         self.store = store
         self.access = access
         self.repos_dir = repos_dir
-        self.bm25_dir = bm25_dir
         self.ttl = ttl
         self.max_repos = max_repos
         self.clock = clock
-        self.overview_dir = overview_dir
         self.on_delete = on_delete
 
     def last_used(self) -> dict[str, datetime]:
@@ -69,9 +65,6 @@ class RepoJanitor:
         for key, record in self.registry.load_all().items():
             if record.repo_id == repo_id:
                 self.store.delete_collection(record.collection)
-                remove_tree(self.bm25_dir / record.collection)
-                if self.overview_dir is not None:
-                    (self.overview_dir / f"{record.collection}.json").unlink(missing_ok=True)
                 self.registry.delete(key)
         remove_tree(self.repos_dir / repo_id)
         self.access.remove(repo_id)
