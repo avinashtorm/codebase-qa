@@ -10,7 +10,6 @@ from pydantic import BaseModel
 from codebase_qa.api.app import create_app
 from codebase_qa.config import Settings
 from codebase_qa.container import Container
-from codebase_qa.generation.llm import LLMResponse
 
 VISITORS = 64
 
@@ -25,27 +24,19 @@ SOURCE = re.compile(r'<context_block source="([^"]+):(\d+)-(\d+)"')
 class MockLLM:
     model = "mock-llm"
 
-    def reply(self, prompt: str, schema: type[BaseModel] | None) -> str:
-        name = schema.__name__ if schema else "text"
-        if name == "AnswerSchema":
-            match = SOURCE.search(prompt)
-            citations = []
-            if match:
-                path, start, end = match.group(1), int(match.group(2)), int(match.group(3))
-                citations = [{"path": path, "start_line": start, "end_line": min(end, start + 3)}]
-            return json.dumps({"answer": "The first retrieved block answers this.", "citations": citations})
-        if name == "SelfCheckSchema":
-            return json.dumps({"claims": [{"claim": "answer", "supported": True}], "revised_answer": "ok"})
-        if name == "RouteSchema":
-            return json.dumps({"route": "code"})
-        return "ok"
+    def reply(self, prompt: str) -> str:
+        match = SOURCE.search(prompt)
+        citations = []
+        if match:
+            path, start, end = match.group(1), int(match.group(2)), int(match.group(3))
+            citations = [{"path": path, "start_line": start, "end_line": min(end, start + 3)}]
+        return json.dumps({"answer": "The first retrieved block answers this.", "citations": citations})
 
-    def complete(self, system: str, prompt: str, schema: type[BaseModel] | None = None) -> LLMResponse:
-        text = self.reply(prompt, schema)
-        return LLMResponse(text, len(prompt) // 4, len(text) // 4)
+    def complete(self, system: str, prompt: str, schema: type[BaseModel] | None = None) -> str:
+        return self.reply(prompt)
 
     def stream(self, system: str, prompt: str, schema: type[BaseModel] | None = None) -> Iterator[str]:
-        yield self.reply(prompt, schema)
+        yield self.reply(prompt)
 
 
 def main(argv: list[str] | None = None) -> None:
