@@ -1,5 +1,5 @@
 from codebase_qa.chunking.fixed import FixedSizeChunker
-from codebase_qa.chunking.treesitter.chunker import TreeSitterChunker
+from codebase_qa.chunking.treesitter import TreeSitterChunker
 from codebase_qa.interfaces import Chunker
 
 
