@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pydantic import BaseModel, Field, ValidationError
 
 from codebase_qa.generation.citations import extract_citations
-from codebase_qa.generation.prompt import build_user_prompt, system_prompt_for
+from codebase_qa.generation.prompt import SYSTEM_PROMPT, build_user_prompt
 from codebase_qa.generation.streaming import AnswerDeltas
 from codebase_qa.interfaces import LLM
 from codebase_qa.models import Citation, GeneratedAnswer, RetrievedChunk
@@ -36,13 +36,13 @@ class LLMGenerator:
 
     def generate(self, question: str, context: list[RetrievedChunk]) -> GeneratedAnswer:
         prompt = build_user_prompt(question, context)
-        response = self.llm.complete(system_prompt_for(context), prompt, AnswerSchema)
-        return parse_answer(response.text)
+        response = self.llm.complete(SYSTEM_PROMPT, prompt, AnswerSchema)
+        return parse_answer(response)
 
     def generate_stream(
         self, question: str, context: list[RetrievedChunk], on_delta: Callable[[str], None]
     ) -> GeneratedAnswer:
         deltas = AnswerDeltas(on_delta)
-        for chunk in self.llm.stream(system_prompt_for(context), build_user_prompt(question, context), AnswerSchema):
+        for chunk in self.llm.stream(SYSTEM_PROMPT, build_user_prompt(question, context), AnswerSchema):
             deltas.feed(chunk)
         return parse_answer(deltas.raw)
