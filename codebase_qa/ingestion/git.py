@@ -83,7 +83,6 @@ def clone_repo(
     repos_dir: Path,
     repo_id: str | None = None,
     timeout: float = 120.0,
-    branch: str = "",
     token: str | None = None,
 ) -> ClonedRepo:
     resolved_id = repo_id or repo_id_from_url(url)
@@ -98,7 +97,6 @@ def clone_repo(
                 "-c", "core.hooksPath=/dev/null",
                 "-c", "protocol.ext.allow=never",
                 "clone", "--depth", "1", "--single-branch", "--no-tags",
-                *(["--branch", branch] if branch else []),
                 "--", url, str(target),
             ],
             timeout=timeout,
@@ -107,8 +105,8 @@ def clone_repo(
     return ClonedRepo(repo_id=resolved_id, url=url, local_path=str(target), commit_sha=head_sha(target))
 
 
-def pull_latest(repo_path: Path, timeout: float = 120.0, branch: str = "", token: str | None = None) -> str:
-    run_git(["fetch", "--depth", "1", "origin", branch or "HEAD"], cwd=repo_path, timeout=timeout, token=token)
+def pull_latest(repo_path: Path, timeout: float = 120.0) -> str:
+    run_git(["fetch", "--depth", "1", "origin", "HEAD"], cwd=repo_path, timeout=timeout)
     run_git(["reset", "--hard", "FETCH_HEAD"], cwd=repo_path, timeout=timeout)
     return head_sha(repo_path)
 
