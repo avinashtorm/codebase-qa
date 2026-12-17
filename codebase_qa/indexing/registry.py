@@ -1,5 +1,5 @@
 import threading
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 from codebase_qa.jsonfile import JsonFile
@@ -22,16 +22,14 @@ class RepoRecord:
     indexed_at: str
     file_count: int = 0
     chunk_count: int = 0
-    overview_count: int = 0
     files: dict[str, FileRecord] = field(default_factory=dict)
-    suggested_questions: list[str] = field(default_factory=list)
-    branch: str = ""
     private: bool = False
 
     @classmethod
     def from_dict(cls, data: dict) -> "RepoRecord":
         files = {path: FileRecord(**record) for path, record in data.get("files", {}).items()}
-        return cls(**{**data, "files": files})
+        known = {item.name for item in fields(cls)}
+        return cls(**{**{key: value for key, value in data.items() if key in known}, "files": files})
 
 
 class RepoRegistry:
