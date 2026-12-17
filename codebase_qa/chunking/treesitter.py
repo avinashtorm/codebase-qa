@@ -5,8 +5,8 @@ from tree_sitter import Node, Parser
 from tree_sitter_language_pack import get_parser
 
 from codebase_qa.chunking.fixed import FixedSizeChunker, file_header, line_windows, make_chunk, split_lines
-from codebase_qa.chunking.treesitter.languages import LANGUAGE_SPECS, LanguageSpec
-from codebase_qa.chunking.treesitter.nodes import (
+from codebase_qa.chunking.languages import LANGUAGE_SPECS, LanguageSpec
+from codebase_qa.chunking.nodes import (
     Definition,
     body_of,
     class_body,
