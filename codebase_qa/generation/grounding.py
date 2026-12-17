@@ -1,4 +1,4 @@
-from codebase_qa.models import Citation, RetrievedChunk, is_overview_path
+from codebase_qa.models import Citation, RetrievedChunk
 
 Interval = tuple[int, int]
 
@@ -6,8 +6,6 @@ Interval = tuple[int, int]
 def context_intervals(context: list[RetrievedChunk]) -> dict[str, list[Interval]]:
     spans: dict[str, list[Interval]] = {}
     for item in context:
-        if is_overview_path(item.chunk.path):
-            continue
         spans.setdefault(item.chunk.path, []).append((item.chunk.start_line, item.chunk.end_line))
     merged: dict[str, list[Interval]] = {}
     for path, intervals in spans.items():
@@ -38,22 +36,11 @@ def validate_citations(citations: list[Citation], context: list[RetrievedChunk])
     return valid, len(citations) - len(valid)
 
 
-def relevance(item: RetrievedChunk) -> float | None:
-    for key in ("rerank", "vector"):
-        if key in item.scores:
-            return item.scores[key]
-    return None
-
-
-def is_low_relevance(context: list[RetrievedChunk], threshold_by_signal: dict[str, float]) -> bool:
+def is_low_relevance(context: list[RetrievedChunk], min_score: float) -> bool:
     if not context:
         return True
-    signal = "rerank" if "rerank" in context[0].scores else "vector"
-    threshold = threshold_by_signal.get(signal)
-    values = [value for value in (relevance(item) for item in context) if value is not None]
-    if threshold is None or not values:
-        return False
-    return max(values) < threshold
+    values = [item.scores["vector"] for item in context if "vector" in item.scores]
+    return bool(values) and max(values) < min_score
 
 
 def snippet_for(citation: Citation, context: list[RetrievedChunk]) -> str:
