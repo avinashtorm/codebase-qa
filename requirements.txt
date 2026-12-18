@@ -1,0 +1,15 @@
+# Backend
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+pydantic-settings>=2.3
+chromadb>=0.5
+sentence-transformers>=3.0
+tree-sitter==0.25.2
+tree-sitter-language-pack==0.13.0
+google-genai>=1.0
+httpx>=0.27
+
+# Frontend
+streamlit>=1.38
+pygments>=2.18

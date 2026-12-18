@@ -10,6 +10,7 @@ ENV PYTHONUNBUFFERED=1 \
     TOKENIZERS_PARALLELISM=false \
     EMBEDDING_MODEL=${EMBEDDING_MODEL} \
     DATA_DIR=/app/data \
+    PYTHONPATH=/app \
     TRUST_PROXY=true
 
 RUN apt-get update \
@@ -21,9 +22,10 @@ WORKDIR /app
 
 RUN pip install "torch==${TORCH_VERSION}" --index-url https://download.pytorch.org/whl/cpu
 
-COPY pyproject.toml ./
+COPY requirements.txt ./
+RUN pip install -r requirements.txt
+
 COPY codebase_qa ./codebase_qa
-RUN pip install ".[frontend]"
 
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('${EMBEDDING_MODEL}')" \
     && python -c "from tree_sitter_language_pack import get_parser; from codebase_qa.chunking.languages import SUPPORTED_GRAMMARS; [get_parser(name) for name in SUPPORTED_GRAMMARS]" \

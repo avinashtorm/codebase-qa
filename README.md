@@ -109,7 +109,7 @@ Studio API key.
 ```powershell
 pip install uv
 uv venv --python 3.11 .venv
-uv pip install --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu -e ".[dev,frontend]"
+uv pip install --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-dev.txt
 copy .env.example .env
 ```
 
